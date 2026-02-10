@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>正方形拼合互動學習</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .square {
+            transition: all 0.8s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            cursor: pointer;
+            z-index: 10;
+        }
+        .dimension-line {
+            transition: all 0.5s ease;
+            position: absolute;
+            background: #ef4444;
+        }
+        .dimension-text {
+            position: absolute;
+            color: #ef4444;
+            font-weight: bold;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        @keyframes pulse-yellow {
+            0%, 100% { background-color: #fef08a; }
+            50% { background-color: #fde047; }
+        }
+        .highlight-box {
+            animation: pulse-yellow 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-blue-50 min-h-screen flex flex-col items-center p-4">
+    <div class="max-w-2xl w-full bg-white rounded-3xl shadow-xl p-8 border-4 border-blue-200">
+        <h1 class="text-3xl font-bold text-center text-blue-600 mb-6">🧱 動態幾何：大正方形拼拼看</h1>
+        
+        <!-- 題目區 -->
+        <div class="bg-yellow-100 p-4 rounded-xl mb-6 border-l-8 border-yellow-400">
+            <p class="text-lg text-gray-700">
+                每個小正方形邊長是 <span class="text-red-500 font-bold">5 cm</span>。
+                <br>將 <span class="text-blue-500 font-bold">4 個</span> 拼成「大正方形」，周界是多少？
+            </p>
+        </div>
+
+        <!-- 互動控制區 -->
+        <div class="flex justify-center gap-4 mb-12">
+            <button onclick="playDemo()" class="flex items-center gap-2 px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-full font-bold shadow-lg transition-transform active:scale-95">
+                <span>▶️</span> 自動演示拼合
+            </button>
+            <button onclick="resetToSingle()" class="px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-full font-bold transition">
+                重置
+            </button>
+        </div>
+
+        <!-- 演示畫布 -->
+        <div class="relative h-72 w-full flex items-center justify-center mb-8 border-2 border-dashed border-blue-100 rounded-3xl bg-blue-50/30 overflow-hidden">
+            <div id="canvas-area" class="relative" style="width: 200px; height: 200px;">
+                <!-- 標註線與數值 -->
+                <div id="labels-container"></div>
+                <!-- 4個小方塊 -->
+                <div id="sq1" class="square absolute w-[60px] h-[60px] bg-red-400 border-2 border-white rounded shadow-md flex items-center justify-center text-white font-bold">1</div>
+                <div id="sq2" class="square absolute w-[60px] h-[60px] bg-red-400 border-2 border-white rounded shadow-md flex items-center justify-center text-white font-bold">2</div>
+                <div id="sq3" class="square absolute w-[60px] h-[60px] bg-red-400 border-2 border-white rounded shadow-md flex items-center justify-center text-white font-bold">3</div>
+                <div id="sq4" class="square absolute w-[60px] h-[60px] bg-red-400 border-2 border-white rounded shadow-md flex items-center justify-center text-white font-bold">4</div>
+            </div>
+        </div>
+
+        <!-- 計算過程步驟 -->
+        <div id="step-area" class="space-y-4">
+            <div id="step1" class="p-4 bg-white border-2 border-gray-100 rounded-2xl transition-all">
+                <p class="text-gray-500 font-bold">步驟 1：計算大正方形的邊長</p>
+                <div id="step1-content" class="text-xl mt-1 text-gray-400">尚未開始...</div>
+            </div>
+            <div id="step2" class="p-4 bg-white border-2 border-gray-100 rounded-2xl transition-all">
+                <p class="text-gray-500 font-bold">步驟 2：計算總周界</p>
+                <div id="step2-content" class="text-xl mt-1 text-gray-400">尚未開始...</div>
+            </div>
+        </div>
+
+        <!-- 最終答題總結 -->
+        <div id="final-summary" class="mt-8 p-6 bg-green-600 text-white rounded-2xl shadow-xl hidden">
+            <h3 class="text-xl font-bold mb-2 flex items-center">
+                <span class="mr-2">🎯</span> 答題總結
+            </h3>
+            <div class="text-lg font-mono leading-relaxed">
+                列式：(5 + 5) × 4 = 40 (cm)<br>
+                答：大正方形的周界是 40 cm。
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const unit = 60; // 顯示單位
+        const gap = 10;  // 散開時的間距
+        const realLen = 5; // 真實邊長
+
+        const positions = {
+            single: [
+                { x: 0, y: 0 },
+                { x: 100, y: 0 },
+                { x: 0, y: 100 },
+                { x: 100, y: 100 }
+            ],
+            merged: [
+                { x: 40, y: 40 },
+                { x: 40 + unit, y: 40 },
+                { x: 40, y: 40 + unit },
+                { x: 40 + unit, y: 40 + unit }
+            ]
+        };
+
+        function resetToSingle() {
+            const sqs = [document.getElementById('sq1'), document.getElementById('sq2'), document.getElementById('sq3'), document.getElementById('sq4')];
+            sqs.forEach((sq, i) => {
+                sq.style.left = positions.single[i].x + 'px';
+                sq.style.top = positions.single[i].y + 'px';
+                sq.style.backgroundColor = '#f87171';
+            });
+            document.getElementById('labels-container').innerHTML = '';
+            document.getElementById('step1').className = 'p-4 bg-white border-2 border-gray-100 rounded-2xl transition-all';
+            document.getElementById('step2').className = 'p-4 bg-white border-2 border-gray-100 rounded-2xl transition-all';
+            document.getElementById('step1-content').innerText = '尚未開始...';
+            document.getElementById('step2-content').innerText = '尚未開始...';
+            document.getElementById('step1-content').className = 'text-xl mt-1 text-gray-400';
+            document.getElementById('step2-content').className = 'text-xl mt-1 text-gray-400';
+            document.getElementById('final-summary').classList.add('hidden');
+        }
+
+        async function playDemo() {
+            resetToSingle();
+            await new Promise(r => setTimeout(r, 500));
+
+            // 1. 移動拼合
+            const sqs = [document.getElementById('sq1'), document.getElementById('sq2'), document.getElementById('sq3'), document.getElementById('sq4')];
+            sqs.forEach((sq, i) => {
+                sq.style.left = positions.merged[i].x + 'px';
+                sq.style.top = positions.merged[i].y + 'px';
+                sq.style.backgroundColor = '#60a5fa';
+            });
+
+            await new Promise(r => setTimeout(r, 800));
+
+            // 2. 顯示邊長標註
+            const labels = document.getElementById('labels-container');
+            labels.innerHTML = `
+                <!-- 上方邊長 -->
+                <div class="dimension-line" style="top:30px; left:40px; width:120px; height:2px;"></div>
+                <div class="dimension-text" style="top:10px; left:65px;">5 + 5 = 10 cm</div>
+                <!-- 左側邊長 -->
+                <div class="dimension-line" style="top:40px; left:30px; width:2px; height:120px;"></div>
+                <div class="dimension-text" style="top:85px; left:-50px; transform: rotate(-90deg);">10 cm</div>
+            `;
+
+            // 3. 更新步驟1
+            const s1 = document.getElementById('step1');
+            const s1c = document.getElementById('step1-content');
+            s1.className = 'p-4 rounded-2xl transition-all border-2 border-blue-400 highlight-box shadow-md';
+            s1c.innerHTML = `<span class="text-blue-600 font-bold">5 cm + 5 cm = 10 cm</span>`;
+            s1c.className = 'text-xl mt-1';
+
+            await new Promise(r => setTimeout(r, 1200));
+
+            // 4. 更新步驟2
+            const s2 = document.getElementById('step2');
+            const s2c = document.getElementById('step2-content');
+            s2.className = 'p-4 rounded-2xl transition-all border-2 border-blue-400 highlight-box shadow-md';
+            s2c.innerHTML = `<span class="text-blue-600 font-bold">10 cm × 4 = 40 cm</span>`;
+            s2c.className = 'text-xl mt-1';
+
+            await new Promise(r => setTimeout(r, 800));
+
+            // 5. 顯示總結
+            document.getElementById('final-summary').classList.remove('hidden');
+        }
+
+        window.onload = resetToSingle;
+    </script>
+</body>
+</html>
